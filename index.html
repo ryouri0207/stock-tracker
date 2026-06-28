@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>股票收益记录</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #0b0f1a;
+    --surface: #131929;
+    --surface2: #1a2235;
+    --border: #1f2d45;
+    --accent: #00e5a0;
+    --accent-dim: rgba(0,229,160,0.12);
+    --loss: #ff5c7a;
+    --loss-dim: rgba(255,92,122,0.12);
+    --text: #e8edf5;
+    --text2: #7a8ba8;
+    --text3: #3d5070;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Noto Sans SC', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-weight: 300;
+    min-height: 100vh;
+    padding-bottom: 32px;
+  }
+
+  /* Header */
+  .header {
+    padding: 24px 20px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .header-title { font-size: 13px; color: var(--text2); letter-spacing: 0.1em; text-transform: uppercase; }
+  .header-date { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+
+  /* Total card */
+  .total-card {
+    margin: 20px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  .total-card::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 160px; height: 160px;
+    background: radial-gradient(circle, rgba(0,229,160,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .total-label { font-size: 11px; color: var(--text2); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; }
+  .total-amount {
+    font-family: var(--mono);
+    font-size: 38px;
+    font-weight: 500;
+    line-height: 1;
+    margin-bottom: 12px;
+  }
+  .total-amount.pos { color: var(--accent); }
+  .total-amount.neg { color: var(--loss); }
+  .total-amount.zero { color: var(--text2); }
+  .total-meta { display: flex; gap: 20px; }
+  .meta-item { }
+  .meta-val { font-family: var(--mono); font-size: 13px; color: var(--text2); }
+  .meta-val.pos { color: var(--accent); }
+  .meta-val.neg { color: var(--loss); }
+  .meta-label { font-size: 10px; color: var(--text3); margin-top: 2px; }
+
+  /* Section title */
+  .section-title {
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0 20px;
+    margin: 28px 0 10px;
+  }
+
+  /* Stock cards */
+  .stock-list { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+  .stock-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .stock-card:active { border-color: var(--accent); }
+  .stock-card.expanded { border-color: var(--border); }
+
+  .stock-header { display: flex; justify-content: space-between; align-items: flex-start; }
+  .stock-name-row { display: flex; align-items: center; gap: 8px; }
+  .stock-code {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .stock-name { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  .stock-right { text-align: right; }
+  .stock-total-profit {
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 500;
+  }
+  .stock-total-profit.pos { color: var(--accent); }
+  .stock-total-profit.neg { color: var(--loss); }
+  .stock-rate {
+    font-family: var(--mono);
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .stock-rate.pos { color: var(--accent); }
+  .stock-rate.neg { color: var(--loss); }
+
+  .stock-divider {
+    border: none; border-top: 1px solid var(--border);
+    margin: 12px 0;
+  }
+
+  /* Latest trade badge */
+  .latest-row {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .latest-tag {
+    font-size: 10px;
+    color: var(--accent);
+    background: var(--accent-dim);
+    padding: 2px 7px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+  }
+  .latest-profit { font-family: var(--mono); font-size: 13px; }
+  .latest-profit.pos { color: var(--accent); }
+  .latest-profit.neg { color: var(--loss); }
+  .latest-meta { font-size: 10px; color: var(--text3); margin-top: 2px; text-align: right; }
+
+  /* Trade history inside stock */
+  .trades-title { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin: 10px 0 6px; }
+  .trade-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .trade-row:last-child { border-bottom: none; }
+  .trade-left { }
+  .trade-date { font-family: var(--mono); font-size: 11px; color: var(--text2); }
+  .trade-detail { font-size: 10px; color: var(--text3); margin-top: 2px; }
+  .trade-profit { font-family: var(--mono); font-size: 12px; }
+  .trade-profit.pos { color: var(--accent); }
+  .trade-profit.neg { color: var(--loss); }
+  .trade-rate { font-size: 10px; color: var(--text3); text-align: right; }
+
+  /* Add button */
+  .fab {
+    position: fixed;
+    bottom: 28px; right: 20px;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 28px;
+    padding: 14px 22px;
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 4px 24px rgba(0,229,160,0.25);
+    z-index: 100;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 200;
+    align-items: flex-end;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px 24px 0 0;
+    padding: 24px 20px 40px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+  .modal-title { font-size: 16px; font-weight: 500; margin-bottom: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; display: block; }
+  .form-input, .form-select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-hint { font-size: 10px; color: var(--text3); margin-top: 4px; }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 20px; }
+  .btn-cancel {
+    flex: 1; padding: 13px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text2);
+    font-size: 15px;
+    cursor: pointer;
+  }
+  .btn-save {
+    flex: 2; padding: 13px;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: #000;
+    font-size: 15px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  /* Import/export */
+  .tools-row {
+    display: flex; gap: 8px;
+    padding: 0 16px;
+    margin: 16px 0 0;
+  }
+  .tool-btn {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    color: var(--text2);
+    font-size: 12px;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text3);
+    font-size: 13px;
+  }
+  .empty-state div:first-child { font-size: 32px; margin-bottom: 12px; }
+
+  /* Delete button */
+  .delete-trade-btn {
+    background: none; border: none;
+    color: var(--text3); font-size: 16px;
+    cursor: pointer; padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .delete-trade-btn:active { background: var(--loss-dim); color: var(--loss); }
+
+  .no-select { user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="header-title">股票收益记录</div>
+  </div>
+  <div class="header-date" id="today-date"></div>
+</div>
+
+<!-- Total summary -->
+<div class="total-card">
+  <div class="total-label">累计总收益</div>
+  <div class="total-amount" id="total-profit">¥ 0.00</div>
+  <div class="total-meta">
+    <div class="meta-item">
+      <div class="meta-val" id="total-cost">¥ 0</div>
+      <div class="meta-label">累计投入</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-val" id="total-rate">0.00%</div>
+      <div class="meta-label">综合收益率</div>
+    </div>
+    <div class="meta-item">
+      <div class="meta-val" id="trade-count">0</div>
+      <div class="meta-label">交易笔数</div>
+    </div>
+  </div>
+</div>
+
+<div class="tools-row">
+  <button class="tool-btn" onclick="exportData()">📤 导出 JSON</button>
+  <button class="tool-btn" onclick="document.getElementById('import-file').click()">📥 导入 JSON</button>
+  <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+  <button class="tool-btn" onclick="clearAll()">🗑 清空</button>
+</div>
+
+<div class="section-title">持有股票</div>
+<div class="stock-list" id="stock-list">
+  <div class="empty-state">
+    <div>📊</div>
+    点击右下角 + 按钮添加第一笔交易
+  </div>
+</div>
+
+<!-- FAB -->
+<button class="fab" onclick="openModal()">＋ 添加交易</button>
+
+<!-- Add trade modal -->
+<div class="modal-overlay" id="modal" onclick="handleOverlayClick(event)">
+  <div class="modal no-select">
+    <div class="modal-title">录入交易</div>
+    <div class="form-group">
+      <label class="form-label">股票代码 / 名称</label>
+      <div class="form-row">
+        <input class="form-input" id="f-code" placeholder="600519" inputmode="text" autocomplete="off">
+        <input class="form-input" id="f-name" placeholder="贵州茅台" autocomplete="off">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">交易日期</label>
+      <input class="form-input" id="f-date" type="date">
+    </div>
+    <div class="form-group">
+      <label class="form-label">买入信息</label>
+      <div class="form-row">
+        <div>
+          <input class="form-input" id="f-buy-price" placeholder="买入价格" inputmode="decimal">
+          <div class="form-hint">元 / 股</div>
+        </div>
+        <div>
+          <input class="form-input" id="f-shares" placeholder="股数" inputmode="decimal">
+          <div class="form-hint">股</div>
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">卖出价格（留空 = 持有中）</label>
+      <input class="form-input" id="f-sell-price" placeholder="卖出价格（元 / 股）" inputmode="decimal">
+    </div>
+    <div class="form-group">
+      <label class="form-label">手续费（可选）</label>
+      <input class="form-input" id="f-fee" placeholder="总手续费 元" inputmode="decimal">
+    </div>
+    <div class="form-group">
+      <label class="form-label">备注</label>
+      <input class="form-input" id="f-note" placeholder="可选备注">
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-save" onclick="saveTrade()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Data ───────────────────────────────────────────────
+let trades = JSON.parse(localStorage.getItem('stock_trades') || '[]');
+
+function save() {
+  localStorage.setItem('stock_trades', JSON.stringify(trades));
+}
+
+// ─── Init ────────────────────────────────────────────────
+document.getElementById('today-date').textContent = new Date().toLocaleDateString('zh-CN');
+document.getElementById('f-date').valueAsDate = new Date();
+render();
+
+// ─── Render ──────────────────────────────────────────────
+function fmt(n) {
+  const abs = Math.abs(n).toFixed(2);
+  return (n >= 0 ? '+¥ ' : '-¥ ') + Number(abs).toLocaleString('zh-CN');
+}
+function fmtPlain(n) {
+  return '¥ ' + Number(Math.abs(n)).toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function fmtRate(r) {
+  return (r >= 0 ? '+' : '') + r.toFixed(2) + '%';
+}
+function cls(n) { return n > 0 ? 'pos' : n < 0 ? 'neg' : 'zero'; }
+
+const expanded = new Set();
+
+function render() {
+  // Group by code
+  const groups = {};
+  trades.forEach((t, i) => {
+    const key = t.code || t.name;
+    if (!groups[key]) groups[key] = { code: t.code, name: t.name, trades: [] };
+    groups[key].trades.push({ ...t, _idx: i });
+  });
+
+  // Total
+  let totalProfit = 0, totalCost = 0, totalClosed = 0;
+  Object.values(groups).forEach(g => {
+    g.trades.forEach(t => {
+      const cost = t.buyPrice * t.shares + (t.fee || 0);
+      totalCost += cost;
+      if (t.sellPrice) {
+        const profit = (t.sellPrice - t.buyPrice) * t.shares - (t.fee || 0);
+        totalProfit += profit;
+        totalClosed++;
+      }
+    });
+  });
+
+  const totalRateEl = document.getElementById('total-rate');
+  const totalProfitEl = document.getElementById('total-profit');
+  totalProfitEl.textContent = (totalProfit >= 0 ? '+¥ ' : '-¥ ') + Math.abs(totalProfit).toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
+  totalProfitEl.className = 'total-amount ' + cls(totalProfit);
+  document.getElementById('total-cost').textContent = fmtPlain(totalCost);
+  const rate = totalCost > 0 ? (totalProfit / totalCost * 100) : 0;
+  totalRateEl.textContent = fmtRate(rate);
+  totalRateEl.className = 'meta-val ' + cls(rate);
+  document.getElementById('trade-count').textContent = trades.length;
+
+  // Stock list
+  const list = document.getElementById('stock-list');
+  if (Object.keys(groups).length === 0) {
+    list.innerHTML = '<div class="empty-state"><div>📊</div>点击右下角 + 按钮添加第一笔交易</div>';
+    return;
+  }
+
+  list.innerHTML = '';
+  Object.entries(groups).forEach(([key, g]) => {
+    // Sort by date desc
+    const sorted = [...g.trades].sort((a,b) => new Date(b.date) - new Date(a.date));
+    const latest = sorted[0];
+
+    let groupProfit = 0, groupCost = 0;
+    g.trades.forEach(t => {
+      groupCost += t.buyPrice * t.shares + (t.fee||0);
+      if (t.sellPrice) groupProfit += (t.sellPrice - t.buyPrice) * t.shares - (t.fee||0);
+    });
+    const groupRate = groupCost > 0 ? (groupProfit / groupCost * 100) : 0;
+
+    const latestProfit = latest.sellPrice
+      ? (latest.sellPrice - latest.buyPrice) * latest.shares - (latest.fee||0)
+      : null;
+    const latestCost = latest.buyPrice * latest.shares + (latest.fee||0);
+    const latestRate = latest.sellPrice && latestCost > 0
+      ? ((latest.sellPrice - latest.buyPrice) * latest.shares - (latest.fee||0)) / latestCost * 100
+      : null;
+
+    const isOpen = expanded.has(key);
+    const card = document.createElement('div');
+    card.className = 'stock-card' + (isOpen ? ' expanded' : '');
+
+    let tradesHtml = '';
+    if (isOpen) {
+      tradesHtml = `
+        <hr class="stock-divider">
+        ${latest.sellPrice ? `
+        <div class="latest-row">
+          <div>
+            <div><span class="latest-tag">最新一笔</span></div>
+            <div style="font-size:11px;color:var(--text3);margin-top:4px">${latest.date}｜${latest.shares}股</div>
+          </div>
+          <div style="text-align:right">
+            <div class="latest-profit ${cls(latestProfit)}">${fmt(latestProfit)}</div>
+            <div class="latest-meta">${fmtRate(latestRate)}</div>
+          </div>
+        </div>` : `
+        <div class="latest-row">
+          <div>
+            <span class="latest-tag">持有中</span>
+            <div style="font-size:11px;color:var(--text3);margin-top:4px">${latest.date}买入｜${latest.shares}股</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:12px;color:var(--text2)">待卖出</div>
+          </div>
+        </div>`}
+        <div class="trades-title">全部记录 (${g.trades.length} 笔)</div>
+        ${sorted.map(t => {
+          const p = t.sellPrice ? (t.sellPrice - t.buyPrice) * t.shares - (t.fee||0) : null;
+          const c = t.buyPrice * t.shares + (t.fee||0);
+          const r = p !== null && c > 0 ? (p/c*100) : null;
+          return `
+          <div class="trade-row">
+            <div class="trade-left">
+              <div class="trade-date">${t.date}</div>
+              <div class="trade-detail">
+                买入 ¥${t.buyPrice} × ${t.shares}股
+                ${t.sellPrice ? `→ 卖 ¥${t.sellPrice}` : '<span style="color:var(--accent);font-size:10px">持有中</span>'}
+                ${t.fee ? `｜费 ¥${t.fee}` : ''}
+                ${t.note ? `｜${t.note}` : ''}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <div>
+                <div class="trade-profit ${p!==null?cls(p):''}">${p !== null ? fmt(p) : '—'}</div>
+                ${r !== null ? `<div class="trade-rate">${fmtRate(r)}</div>` : ''}
+              </div>
+              <button class="delete-trade-btn" onclick="deleteTrade(${t._idx},event)">×</button>
+            </div>
+          </div>`;
+        }).join('')}
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="stock-header" onclick="toggleExpand('${key}')">
+        <div>
+          <div class="stock-name-row">
+            <div class="stock-code">${g.code || '—'}</div>
+          </div>
+          <div class="stock-name">${g.name || '—'}</div>
+        </div>
+        <div class="stock-right">
+          <div class="stock-total-profit ${cls(groupProfit)}">${fmt(groupProfit)}</div>
+          <div class="stock-rate ${cls(groupRate)}">${fmtRate(groupRate)}</div>
+        </div>
+      </div>
+      ${tradesHtml}
+    `;
+
+    list.appendChild(card);
+  });
+}
+
+function toggleExpand(key) {
+  if (expanded.has(key)) expanded.delete(key);
+  else expanded.add(key);
+  render();
+}
+
+function deleteTrade(idx, e) {
+  e.stopPropagation();
+  if (!confirm('删除这笔交易？')) return;
+  trades.splice(idx, 1);
+  save(); render();
+}
+
+// ─── Modal ───────────────────────────────────────────────
+function openModal() {
+  document.getElementById('modal').classList.add('open');
+  document.getElementById('f-date').valueAsDate = new Date();
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  ['f-code','f-name','f-buy-price','f-shares','f-sell-price','f-fee','f-note'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+}
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modal')) closeModal();
+}
+
+function saveTrade() {
+  const code = document.getElementById('f-code').value.trim();
+  const name = document.getElementById('f-name').value.trim();
+  const date = document.getElementById('f-date').value;
+  const buyPrice = parseFloat(document.getElementById('f-buy-price').value);
+  const shares = parseFloat(document.getElementById('f-shares').value);
+  const sellPrice = parseFloat(document.getElementById('f-sell-price').value) || null;
+  const fee = parseFloat(document.getElementById('f-fee').value) || 0;
+  const note = document.getElementById('f-note').value.trim();
+
+  if ((!code && !name) || !date || isNaN(buyPrice) || isNaN(shares)) {
+    alert('请填写股票代码/名称、日期、买入价格和股数');
+    return;
+  }
+
+  trades.push({ code, name, date, buyPrice, shares, sellPrice, fee, note });
+  save(); render(); closeModal();
+}
+
+// ─── Import / Export ─────────────────────────────────────
+function exportData() {
+  const blob = new Blob([JSON.stringify(trades, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'stock_trades_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!Array.isArray(data)) throw new Error('格式错误');
+      if (confirm(`导入 ${data.length} 条记录？将与现有数据合并。`)) {
+        trades = [...trades, ...data];
+        save(); render();
+      }
+    } catch { alert('JSON 格式错误，请检查文件'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+function clearAll() {
+  if (confirm('清空所有交易记录？此操作不可撤销。')) {
+    trades = []; save(); render();
+  }
+}
+</script>
+</body>
+</html>
